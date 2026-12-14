@@ -13,6 +13,8 @@
 #include "../modules/plugin_loader/plugin_loader_module.hpp"
 #include "../modules/database_injector/database_injector_module.hpp"
 #include "../modules/outbreak/outbreak_module.hpp"
+#include "../modules/net_checksum/net_checksum_module.hpp"
+#include "../modules/overlay/overlay_host.hpp"
 
 static LONG WINAPI UnhandledCrashHandler(PEXCEPTION_POINTERS pExceptionInfo) {
     MOD_LOG_ERROR("CRASH", "=== FATAL UNHANDLED EXCEPTION 0x{:08X} ===", pExceptionInfo->ExceptionRecord->ExceptionCode);
@@ -64,6 +66,9 @@ static DWORD WINAPI ModloaderThread(LPVOID lpParam) {
         return 1;
     }
 
+    // Hook IDirect3D9(Ex)::CreateDevice(Ex) as early as possible, before the game creates its device
+    modloader::OverlayHost::Instance().EarlyInstallHooks();
+
     auto& mm = modloader::ModuleManager::Instance();
 
     // 1. Initialize VFS first so that early asset loads are redirected
@@ -98,18 +103,21 @@ static DWORD WINAPI ModloaderThread(LPVOID lpParam) {
     auto pluginLoader = std::shared_ptr<modloader::IModule>(&modloader::PluginLoaderModule::Instance(), [](auto*){});
     auto dbInjector = std::shared_ptr<modloader::IModule>(&modloader::DatabaseInjectorModule::Instance(), [](auto*){});
     auto outbreakMod = std::shared_ptr<modloader::IModule>(&modloader::OutbreakModule::Instance(), [](auto*){});
+    auto netChecksum = std::shared_ptr<modloader::IModule>(&modloader::NetChecksumModule::Instance(), [](auto*){});
 
     mm.RegisterModule(mainLoop);
     mm.RegisterModule(memPatch);
     mm.RegisterModule(pluginLoader);
     mm.RegisterModule(dbInjector);
     mm.RegisterModule(outbreakMod);
+    mm.RegisterModule(netChecksum);
 
     mainLoop->Initialize();
     memPatch->Initialize();
     pluginLoader->Initialize();
     dbInjector->Initialize();
     outbreakMod->Initialize();
+    netChecksum->Initialize();
 
     MOD_LOG_INFO("Core", "Modloader initialized! All systems and plugins active.");
     return 0;

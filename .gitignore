@@ -1,6 +1,7 @@
 # Build directories & artifacts
 build/
 bin/
+obj/
 out/
 *.dll
 *.pdb
@@ -10,9 +11,19 @@ out/
 *.ilk
 *.manifest
 *.res
+*.exe
 
 # xmake cache & build configs
 .xmake/
+
+# Python caches & artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
 
 # IDE & Editor files
 .vs/
@@ -21,6 +32,8 @@ out/
 *.opendb
 *.vcxproj*
 *.sln
+*.user
+*.suo
 
 # Temporary files & logs
 *.log

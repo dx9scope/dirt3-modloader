@@ -13,12 +13,14 @@ namespace modloader {
 
 static void* s_OrigSub573530 = nullptr;
 static void* s_OrigResolveString = nullptr;
+static void* s_OrigSub48D840 = nullptr;
 
 typedef int (__thiscall* PFN_Sub573530)(void* thisPtr);
 typedef TableDescriptor* (__cdecl* PFN_GetTable)(const char* name);
 
 typedef void* (__cdecl* PFN_ResolveString)(void* outStr, void* langMgr, const char* key);
 typedef int (__thiscall* PFN_AssignString)(void* thisPtr, const char* src);
+typedef int (__thiscall* PFN_Sub48D840)(void* thisPtr, int mode);
 
 static PFN_AssignString s_AssignString = nullptr;
 
@@ -71,6 +73,56 @@ static void* __cdecl HookedResolveString(void* outStr, void* langMgr, const char
 
     PFN_ResolveString orig = reinterpret_cast<PFN_ResolveString>(s_OrigResolveString);
     return orig(outStr, langMgr, key);
+}
+
+static int __fastcall HookedSub48D840(void* thisPtr, void* /*edx*/, int mode) {
+    PFN_Sub48D840 orig = reinterpret_cast<PFN_Sub48D840>(s_OrigSub48D840);
+    int res = orig(thisPtr, mode);
+
+    if (mode == 0 && thisPtr != nullptr) {
+        int32_t selectedZone = *reinterpret_cast<int32_t*>(reinterpret_cast<uint8_t*>(thisPtr) + 0x84);
+        if (selectedZone >= 0) {
+            PFN_GetTable GetTable = reinterpret_cast<PFN_GetTable>(Memory::Rva(0x004014F0));
+            TableDescriptor* maTable = GetTable("mission_area");
+            if (maTable && maTable->first_chunk) {
+                int zoneOrderOff = -1;
+                int eventIdOff = -1;
+                uint32_t offAcc = 0;
+                for (uint32_t c = 0; c < maTable->num_columns; ++c) {
+                    if (EqualsIgnoreCase(maTable->columns[c].name, "zone_order")) {
+                        zoneOrderOff = static_cast<int>(offAcc);
+                    } else if (EqualsIgnoreCase(maTable->columns[c].name, "event_id")) {
+                        eventIdOff = static_cast<int>(offAcc);
+                    }
+                    offAcc += maTable->columns[c].size;
+                }
+                if (zoneOrderOff != -1 && eventIdOff != -1) {
+                    for (ChunkNode* chunk = maTable->first_chunk; chunk != nullptr; chunk = chunk->next) {
+                        if (!chunk->row_data) continue;
+                        for (uint32_t r = 0; r < chunk->row_count; ++r) {
+                            uint8_t* rowPtr = chunk->row_data + r * maTable->row_stride;
+                            int32_t rowZoneOrder = *reinterpret_cast<int32_t*>(rowPtr + 4 + zoneOrderOff);
+                            int32_t rowEventId = *reinterpret_cast<int32_t*>(rowPtr + 4 + eventIdOff);
+                            if (rowZoneOrder == selectedZone && rowEventId > 0) {
+                                *reinterpret_cast<int32_t*>(reinterpret_cast<uint8_t*>(thisPtr) + 0x7C) = rowEventId;
+                                *reinterpret_cast<int32_t*>(reinterpret_cast<uint8_t*>(thisPtr) + 0x80) = 0;
+                                static int32_t s_LastZone = -999;
+                                static int32_t s_LastEvent = -999;
+                                if (selectedZone != s_LastZone || rowEventId != s_LastEvent) {
+                                    s_LastZone = selectedZone;
+                                    s_LastEvent = rowEventId;
+                                    MOD_LOG_INFO("Database", "[DCCompound] zone_order={} -> event_id={}", selectedZone, rowEventId);
+                                }
+                                return res;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return res;
 }
 
 void DatabaseInjectorModule::RegisterCustomString(std::string key, std::string value) {
@@ -228,6 +280,19 @@ bool DatabaseInjectorModule::Initialize() {
         MOD_LOG_WARN("Database", "Failed to hook string localization (sub_D00D50)!");
     } else {
         MOD_LOG_INFO("Database", "String localization hook successfully installed");
+    }
+
+    uintptr_t compoundSelAddr = Memory::Rva(0x0048D840);
+    bool hookCompound = HookManager::Instance().CreateHook(
+        "Career::SelectCompoundMode",
+        compoundSelAddr,
+        reinterpret_cast<void*>(HookedSub48D840),
+        &s_OrigSub48D840
+    );
+    if (!hookCompound) {
+        MOD_LOG_WARN("Database", "Failed to hook Career::SelectCompoundMode (sub_48D840)!");
+    } else {
+        MOD_LOG_INFO("Database", "Career::SelectCompoundMode hook installed at 0x{:08X}", compoundSelAddr);
     }
 
     return true;

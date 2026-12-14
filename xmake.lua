@@ -28,7 +28,7 @@ target("dinput8")
     add_files("src/modules/**.cpp")
 
     -- Windows system libraries
-    add_syslinks("user32", "shell32", "shlwapi")
+    add_syslinks("user32", "shell32", "shlwapi", "gdi32")
 
     -- Export DirectInput8Create without MSVC name mangling
     add_files("exports.def")
@@ -65,12 +65,12 @@ target("dinput8")
         end
     end)
 
-target("gravity_mod")
+target("script_bridge")
     set_kind("shared")
-    set_filename("gravity_mod.dll")
+    set_filename("script_bridge.dll")
 
     add_includedirs("src/api")
-    add_files("plugins/gravity_mod/gravity_mod.cpp")
+    add_files("plugins/script_bridge/script_bridge.cpp")
     add_syslinks("user32")
 
     if is_mode("release") then
@@ -87,157 +87,35 @@ target("gravity_mod")
             if not os.isdir(mods_dir) then
                 os.mkdir(mods_dir)
             end
-            os.cp(target:targetfile(), path.join(mods_dir, "gravity_mod.dll"))
+            os.cp(target:targetfile(), path.join(mods_dir, "script_bridge.dll"))
             local target_pdb = target:symbolfile()
             if target_pdb and os.isfile(target_pdb) then
-                os.cp(target_pdb, path.join(mods_dir, "gravity_mod.pdb"))
+                os.cp(target_pdb, path.join(mods_dir, "script_bridge.pdb"))
             end
-            local ini_file = "plugins/gravity_mod/gravity_mod.ini"
-            if os.isfile(ini_file) then
-                os.cp(ini_file, path.join(mods_dir, "gravity_mod.ini"))
-            end
-            cprint("${bright green}[GravityMod] Successfully deployed gravity_mod.dll to %s", mods_dir)
-        end
-    end)
-
-target("telemetry_mod")
-    set_kind("shared")
-    set_filename("telemetry_mod.dll")
-
-    add_includedirs("src/api")
-    add_files("plugins/telemetry_mod/telemetry_mod.cpp")
-    add_syslinks("user32")
-
-    if is_mode("release") then
-        set_optimize("fastest")
-        set_symbols("debug")
-    else
-        set_symbols("debug")
-        set_optimize("none")
-    end
-
-    after_build(function (target)
-        if os.isdir(steam_game_dir) then
-            local mods_dir = path.join(steam_game_dir, "mods")
-            if not os.isdir(mods_dir) then
-                os.mkdir(mods_dir)
-            end
-            os.cp(target:targetfile(), path.join(mods_dir, "telemetry_mod.dll"))
-            local target_pdb = target:symbolfile()
-            if target_pdb and os.isfile(target_pdb) then
-                os.cp(target_pdb, path.join(mods_dir, "telemetry_mod.pdb"))
-            end
-            cprint("${bright green}[TelemetryMod] Successfully deployed telemetry_mod.dll to %s", mods_dir)
-        end
-    end)
-
-target("nitro_mod")
-    set_kind("shared")
-    set_filename("nitro_mod.dll")
-
-    add_includedirs("src/api")
-    add_files("plugins/nitro_mod/nitro_mod.cpp")
-    add_files("plugins/nitro_mod/overlay.cpp")
-    add_syslinks("user32")
-
-    if is_mode("release") then
-        set_optimize("fastest")
-        set_symbols("debug")
-    else
-        set_symbols("debug")
-        set_optimize("none")
-    end
-
-    after_build(function (target)
-        if os.isdir(steam_game_dir) then
-            local mods_dir = path.join(steam_game_dir, "mods")
-            if not os.isdir(mods_dir) then
-                os.mkdir(mods_dir)
-            end
-            os.cp(target:targetfile(), path.join(mods_dir, "nitro_mod.dll"))
-            local target_pdb = target:symbolfile()
-            if target_pdb and os.isfile(target_pdb) then
-                os.cp(target_pdb, path.join(mods_dir, "nitro_mod.pdb"))
-            end
-            -- Only copy default config if user hasn't customised one yet
-            local ini_file = "plugins/nitro_mod/nitro_mod.ini"
-            local ini_dst = path.join(mods_dir, "nitro_mod.ini")
+            local ini_file = "plugins/script_bridge/script_bridge.ini"
+            local ini_dst = path.join(mods_dir, "script_bridge.ini")
             if os.isfile(ini_file) and not os.isfile(ini_dst) then
                 os.cp(ini_file, ini_dst)
             end
-            cprint("${bright green}[NitroMod] Successfully deployed nitro_mod.dll to %s", mods_dir)
-        end
-    end)
-
-target("flyhack_mod")
-    set_kind("shared")
-    set_filename("flyhack_mod.dll")
-
-    add_includedirs("src/api")
-    add_files("plugins/flyhack_mod/flyhack_mod.cpp")
-    add_syslinks("user32")
-
-    if is_mode("release") then
-        set_optimize("fastest")
-        set_symbols("debug")
-    else
-        set_symbols("debug")
-        set_optimize("none")
-    end
-
-    after_build(function (target)
-        if os.isdir(steam_game_dir) then
-            local mods_dir = path.join(steam_game_dir, "mods")
-            if not os.isdir(mods_dir) then
-                os.mkdir(mods_dir)
+            local dotnet_dst = path.join(mods_dir, "dotnet")
+            if not os.isdir(dotnet_dst) then
+                os.mkdir(dotnet_dst)
             end
-            os.cp(target:targetfile(), path.join(mods_dir, "flyhack_mod.dll"))
-            local target_pdb = target:symbolfile()
-            if target_pdb and os.isfile(target_pdb) then
-                os.cp(target_pdb, path.join(mods_dir, "flyhack_mod.pdb"))
+            local loose_src_dst = path.join(dotnet_dst, "src")
+            if not os.isdir(loose_src_dst) then
+                os.mkdir(loose_src_dst)
             end
-            local ini_file = "plugins/flyhack_mod/flyhack_mod.ini"
-            local ini_dst = path.join(mods_dir, "flyhack_mod.ini")
-            if os.isfile(ini_file) then
-                os.cp(ini_file, ini_dst)
+            local host_bin = "dotnet/D3ML.Host/bin/Release/net9.0"
+            if os.isdir(host_bin) then
+                os.cp(path.join(host_bin, "*.exe"), dotnet_dst)
+                os.cp(path.join(host_bin, "*.dll"), dotnet_dst)
+                os.cp(path.join(host_bin, "*.json"), dotnet_dst)
             end
-            cprint("${bright green}[FlyhackMod] Successfully deployed flyhack_mod.dll to %s", mods_dir)
-        end
-    end)
-
-target("fov_mod")
-    set_kind("shared")
-    set_filename("fov_mod.dll")
-
-    add_includedirs("src/api")
-    add_files("plugins/fov_mod/fov_mod.cpp")
-    add_syslinks("user32")
-
-    if is_mode("release") then
-        set_optimize("fastest")
-        set_symbols("debug")
-    else
-        set_symbols("debug")
-        set_optimize("none")
-    end
-
-    after_build(function (target)
-        if os.isdir(steam_game_dir) then
-            local mods_dir = path.join(steam_game_dir, "mods")
-            if not os.isdir(mods_dir) then
-                os.mkdir(mods_dir)
+            local mods_src = "dotnet/D3ML.Mods"
+            if os.isdir(mods_src) then
+                os.cp(path.join(mods_src, "*.cs"), loose_src_dst)
             end
-            os.cp(target:targetfile(), path.join(mods_dir, "fov_mod.dll"))
-            local target_pdb = target:symbolfile()
-            if target_pdb and os.isfile(target_pdb) then
-                os.cp(target_pdb, path.join(mods_dir, "fov_mod.pdb"))
-            end
-            local ini_file = "plugins/fov_mod/fov_mod.ini"
-            local ini_dst = path.join(mods_dir, "fov_mod.ini")
-            if os.isfile(ini_file) and not os.isfile(ini_dst) then
-                os.cp(ini_file, ini_dst)
-            end
-            cprint("${bright green}[FovMod] Successfully deployed fov_mod.dll to %s", mods_dir)
+            cprint("${bright green}[ScriptBridge] Successfully deployed script_bridge.dll to %s", mods_dir)
         end
     end)
 

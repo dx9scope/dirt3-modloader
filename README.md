@@ -1,3 +1,7 @@
+# !! AI DISCLOSURE !!
+this project is **entirely vibecoded** using antigravity (gemini 3.8 flash, 4 neon/hydrogen) and wasn't really thoroughly tested, so, expect bugs and other stuff 🙏
+
+
 # DiRT 3 Modloader
 
 A lightweight modloader and plugin framework for **DiRT 3 Complete Edition** (Steam, 32-bit x86).
